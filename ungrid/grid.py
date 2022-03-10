@@ -130,7 +130,7 @@ class Grid:
 
         df_nodes = (
             df.loc['ND']
-            .rename(columns={1: 'node_index', 2: 'y', 3: 'y'})
+            .rename(columns={1: 'node_index', 2: 'x', 3: 'y'})
             .drop(columns=[4])
             .reset_index(drop=True)
             .set_index('node_index')
