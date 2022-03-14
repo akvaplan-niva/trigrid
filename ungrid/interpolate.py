@@ -1,3 +1,8 @@
+"""
+This module drafts how to chunk and parallelize interpolation of large regularly gridded
+data on arbitrary points.
+"""
+
 import sys
 
 import numpy as np
@@ -6,9 +11,6 @@ from scipy.interpolate import LinearNDInterpolator
 import dask
 import xarray as xr
 
-sys.path.insert(0, '/home/models/wavewatch3/util/dnora/')
-
-from dnora.grd.read import EMODNET_MFDATA
 
 def chunk_data_overlap(da, ci, cj):
     """
@@ -46,11 +48,11 @@ def array_coords_overlap(coords1, coords2):
 
 @delayed
 def interpolate(da, x_target, y_target):
-    x, y = np.meshgrid(da.lon, da.lat)
-    points = np.stack([x.flatten(), y.flatten()]).T
-    values = da.values.flatten()
-    interpolator = LinearNDInterpolator(points, values)
     if array_coords_overlap((da.lon.values, da.lat.values), (x_target, y_target)):
+        x, y = np.meshgrid(da.lon, da.lat)
+        points = np.stack([x.flatten(), y.flatten()]).T
+        values = da.values.flatten()
+        interpolator = LinearNDInterpolator(points, values)
         return interpolator(x_target, y_target)
     else:
         return np.nan * np.zeros_like(x_target)
