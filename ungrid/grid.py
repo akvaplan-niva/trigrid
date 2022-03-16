@@ -55,7 +55,7 @@ class Grid:
     # =================== Load from various file formats =====================
 
     @classmethod
-    def from_netcdf(cls, fname, varnames=None, one_based_node_index=True):
+    def from_netcdf(cls, fname, varnames=None, one_based_node_index=True, **kwarg):
         """
         Default (FVCOM netcdf files):
         varnames = dict(
@@ -85,6 +85,7 @@ class Grid:
                 f[varnames['x']][:], f[varnames['y']][:],
                 np.arange(f.dimensions[varnames['cell_index']].size) + zero_or_one,
                 tri,
+                **kwarg,
             )
 
     @classmethod
