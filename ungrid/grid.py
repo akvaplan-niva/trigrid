@@ -211,6 +211,7 @@ class Grid:
         xyz = to_crs.transform_points(self.crs, self.node_xy.x, self.node_xy.y)
         self.node_xy.x = xyz[:, 0]
         self.node_xy.y = xyz[:, 1]
+        self.crs = to_crs
 
 
     # ============== Neighbor searches ================================
@@ -326,33 +327,6 @@ class Grid:
             != self.node_neighbor_node_indices.apply(len)
         )
 
-    @property
-    def boundary_edge_node_index(self):
-        neighbors = self.cell_neighbor_cell_index
-        triangles = self.cell_node_index.to_numpy()
-        return [
-            (triangles[i, j], triangles[i, (j+1)%3])
-            for i, j in np.argwhere(
-                self.cell_neighbor_cell_index.isna().to_numpy()
-            )
-        ]
-
-
-    @property
-    def boundary(self):
-        """
-        A shapely object containing the entire boundary.
-
-        Union over all boundary edges.
-        """
-        import shapely.ops
-        idx = self.boundary_edge_node_index
-
-        return shapely.ops.unary_union(list(shapely.geometry.LineString([
-                self.node_xy.loc[i].to_list(), self.node_xy.loc[j].to_list()
-            ])
-            for i, j in idx
-        ))
 
     # ================ Area computations =====================================
 
