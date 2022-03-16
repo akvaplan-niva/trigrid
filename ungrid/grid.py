@@ -55,17 +55,18 @@ class Grid:
     # =================== Load from various file formats =====================
 
     @classmethod
-    def from_netcdf(cls, fname):
+    def from_netcdf(cls, fname, **kwarg):
         with netCDF4.Dataset(fname) as f:
             return cls(
                 np.arange(f.dimensions['node'].size)+1, # FVCOM index 1-based
                 f['x'][:], f['y'][:],
                 np.arange(f.dimensions['nele'].size)+1, # FVCOM index 1-based
                 f['nv'][:, :].T,
+                **kwarg,
             )
 
     @classmethod
-    def from_dat(cls, cor_dat_file, grd_dat_file, obc_dat_file=None):
+    def from_dat(cls, cor_dat_file, grd_dat_file, obc_dat_file=None, **kwarg):
         """
         Load from FVCOM's .dat format (consisting of three files).
         """
@@ -108,11 +109,12 @@ class Grid:
             cell_index=grd_simplices.index.to_numpy(),
             cell_node_index=grd_simplices.to_numpy(),
             obc_nodes=obc_nodes,
+            **kwarg,
         )
 
 
     @classmethod
-    def from_2dm(cls, fname):
+    def from_2dm(cls, fname, **kwarg):
         """
         Load from SMS .2dm format.
         """
@@ -143,11 +145,12 @@ class Grid:
             cell_index=df_cells.index.to_numpy(),
             cell_node_index=df_cells.to_numpy(),
             obc_nodes=None, # TBD
+            **kwarg,
         )
 
 
     @classmethod
-    def from_msh(cls, fname):
+    def from_msh(cls, fname, **kwarg):
         """
         Reads (wavewatch3) GMSH files.
         """
@@ -165,6 +168,7 @@ class Grid:
             cell_index=list(range(cell_len)),
             cell_node_index=tri,
             obc_nodes=list(o.cells_dict['vertex'].squeeze()),
+            **kwarg,
         )
 
 
@@ -201,6 +205,12 @@ class Grid:
     def cell_node_y(self):
         map_dict = self.node_xy['y'].to_dict()
         return self.cell_node_index.applymap(map_dict.get)
+
+
+    def reproject(self, to_crs):
+        xyz = to_crs.transform_points(self.crs, self.node_xy.x, self.node_xy.y)
+        self.node_xy.x = xyz[:, 0]
+        self.node_xy.y = xyz[:, 1]
 
 
     # ============== Neighbor searches ================================
