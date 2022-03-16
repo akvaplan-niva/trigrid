@@ -55,14 +55,36 @@ class Grid:
     # =================== Load from various file formats =====================
 
     @classmethod
-    def from_netcdf(cls, fname, **kwarg):
+    def from_netcdf(cls, fname, varnames=None, one_based_node_index=True):
+        """
+        Default (FVCOM netcdf files):
+        varnames = dict(
+            x='x', y='y', node_index='node', cell_index='nele', cells='nv',
+        )
+        """
+        if varnames is None:
+            varnames = dict(
+                x='x', y='y', node_index='node', cell_index='nele', cells='nv',
+            )
+
+        if one_based_node_index:
+            # FVCOM index 1-based
+            zero_or_one = 1
+        else:
+            zero_or_one = 0
+
         with netCDF4.Dataset(fname) as f:
+            cells = f[varnames['cells']]
+            if f.dimensions[varnames['cell_index']].name == cells.dimensions[0]:
+                 tri = f[varnames['cells']][:, :]
+            elif f.dimensions[varnames['cell_index']].name == cells.dimensions[1]:
+                 tri = f[varnames['cells']][:, :].T
+
             return cls(
-                np.arange(f.dimensions['node'].size)+1, # FVCOM index 1-based
-                f['x'][:], f['y'][:],
-                np.arange(f.dimensions['nele'].size)+1, # FVCOM index 1-based
-                f['nv'][:, :].T,
-                **kwarg,
+                np.arange(f.dimensions[varnames['node_index']].size) + zero_or_one,
+                f[varnames['x']][:], f[varnames['y']][:],
+                np.arange(f.dimensions[varnames['cell_index']].size) + zero_or_one,
+                tri,
             )
 
     @classmethod
