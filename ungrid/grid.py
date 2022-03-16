@@ -146,6 +146,28 @@ class Grid:
         )
 
 
+    @classmethod
+    def from_msh(cls, fname):
+        """
+        Reads (wavewatch3) GMSH files.
+        """
+        import meshio
+        o = meshio.read(fname)
+        xyz = o.points
+        node_len, _ = xyz.shape
+        tri = o.cells_dict['triangle']
+        cell_len, _ = tri.shape
+
+        return cls(
+            node_index=list(range(node_len)),
+            x=xyz[:, 0],
+            y=xyz[:, 1],
+            cell_index=list(range(cell_len)),
+            cell_node_index=tri,
+            obc_nodes=list(o.cells_dict['vertex'].squeeze()),
+        )
+
+
     def get_subgrid(self, xlim, ylim):
         node_xy_trunc = self.node_xy.loc[
             self.node_xy.x.between(*xlim)
