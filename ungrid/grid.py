@@ -211,6 +211,23 @@ class Grid:
         subgrid._truncate_until_valid()
         return subgrid
 
+    # =============== Indices ===================================
+
+    @property
+    def cell_node_index_zero_base(self):
+        """
+        Utility that returns a standin for cell_node_index using a zero-based index.
+
+        For use in methods that do not support pandas indexing, such as matplotlib
+        Triangulation.
+        """
+        ni = self.node_index
+        tri = self.cell_node_index
+        ni_new = pd.Index(list(range(len(ni))), dtype='int64', name='node_index')
+        from_ni_to_new_dict = dict(zip(ni, ni_new))
+        cell_node_index = tri.applymap(from_ni_to_new_dict.get)
+        return cell_node_index
+
     # ============== Coordinates ================================
 
     @cached_property
@@ -252,10 +269,10 @@ class Grid:
         to point index triangles[i, (j+1)%3].
         """
         # pass to 0-based indexing
-        node_to_numpy_index_dict = dict((node_id, np_id) for np_id, node_id in enumerate(self.node_index))
+        tri = self.cell_node_index_zero_base
         neighbors = Triangulation(
             self.node_xy.x, self.node_xy.y,
-            triangles=self.cell_node_index.applymap(node_to_numpy_index_dict.get),
+            triangles=tri,
         ).neighbors
         df = pd.DataFrame(neighbors, columns=['cell1', 'cell2', 'cell3'], index=self.cell_index)
         # pass back to arbitrary labels

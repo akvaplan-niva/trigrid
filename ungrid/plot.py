@@ -15,7 +15,7 @@ class PlotGrid(Grid):
 
     def plot_mesh(self, rasterize=True):
         points = self.plot_nodes()
-        tri = self.cell_node_index
+        tri = self.cell_node_index_zero_base
         trimesh = gv.TriMesh((tri, points), kdims=['node1', 'node2', 'node3'], crs=self.crs)
         if rasterize:
             trimesh = rasterize_op(trimesh)
