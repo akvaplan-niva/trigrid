@@ -1,5 +1,7 @@
 from warnings import warn
 from functools import cached_property
+import subprocess
+from io import StringIO
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -38,8 +40,22 @@ class Grid:
             index=pd.Index(cell_index, name='cell_index'),
         )
 
-        self.obc_nodes = obc_nodes
+        self.obc_nodes = np.array(obc_nodes)
 
+    def copy(self):
+        """
+        Returns a copy of itself. Used to clear cached properties.
+
+        """
+        return type(self)(
+            node_index=self.node_index,
+            x=self.x, y=self.y,
+            cell_index=self.cell_index,
+            cell_node_index=self.cell_node_index,
+            obc_nodes=self.obc_nodes, crs=self.crs,
+        )
+
+    # ================= Overall grid qualifiers ==============================
 
     @property
     def is_valid(self):
@@ -51,6 +67,26 @@ class Grid:
             and not self._orphan_cells
             # TBD: each cell must have at least two neighbor cells
         )
+
+    @property
+    def cell_orientation(self):
+        """
+        Whether triangles are numbered clockwise (cw) or counter-clockwise (ccw).
+        """
+        crossprod = self._triangle_side_cross_product
+        if (crossprod > 0).all():
+            return 'cw'
+        elif (crossprod < 0).all():
+            return 'ccw'
+        else:
+            return None
+
+    def invert_cell_orientation(self):
+        node2 = self.cell_node_index['node2']
+        node3 = self.cell_node_index['node3']
+        self.cell_node_index['node2'] = node3
+        self.cell_node_index['node3'] = node2
+        return self.copy()
 
     # =================== Load from various file formats =====================
 
@@ -161,13 +197,21 @@ class Grid:
             .set_index('node_index')
         )
 
+        def _extract_2dm_tag(fname, tag):
+            proc = subprocess.Popen(['grep', tag, fname], stdout=subprocess.PIPE)
+            return proc.stdout.read().decode()
+
+        node_strings = StringIO(_extract_2dm_tag(fname, 'NS'))
+        df_obc = pd.read_csv(node_strings, index_col=0, delim_whitespace=True, header=None)
+        obc_nodes = df_obc.stack().abs().to_list()
+
         return cls(
             node_index=df_nodes.index,
             x=df_nodes.x.to_numpy(),
             y=df_nodes.y.to_numpy(),
             cell_index=df_cells.index.to_numpy(),
             cell_node_index=df_cells.to_numpy(),
-            obc_nodes=None, # TBD
+            obc_nodes=obc_nodes,
             **kwarg,
         )
 
@@ -195,6 +239,40 @@ class Grid:
         )
 
 
+    # =================== Write to various file formats ===============
+
+
+    def to_2dm(self, fname):
+        def _nodes_as_text(self):
+            df = self.node_xy.reset_index()
+            df['geotype'] = 'ND'
+            df = df.reindex(['geotype', 'node_index', 'x', 'y', 'node_index'], axis=1).set_index('geotype')
+            return df.to_csv(sep=' ', header=False)
+
+        def _cells_as_text(self):
+            df = self.cell_node_index.reset_index()
+            df['geotype'] = 'E3T'
+
+            df = df.reindex(['geotype', 'cell_index', 'node1', 'node2', 'node3', 'cell_index'], axis=1).set_index('geotype')
+            return df.to_csv(sep=' ', header=False)
+
+        def _obc_as_text(self):
+            obc = self.obc_nodes.copy()
+            obc[-1] *= -1
+            df = pd.DataFrame(obc, columns=['obc'])
+            df['geotype'] = 'NS'
+            df = df.reindex(['geotype', 'obc'], axis=1).set_index('geotype')
+            return df.to_csv(sep=' ', header=False)
+
+        with open(fname, 'w') as f:
+            f.write('MESH2D\nMESHNAME ""\n')
+            f.write(_cells_as_text(self))
+            f.write(_nodes_as_text(self))
+            f.write(_obc_as_text(self))
+
+
+    # =============== Subgrid =================================
+
     def get_subgrid(self, xlim, ylim):
         node_xy_trunc = self.node_xy.loc[
             self.node_xy.x.between(*xlim)
@@ -207,9 +285,12 @@ class Grid:
         subgrid = type(self)(
             node_xy_trunc.index, node_xy_trunc.x, node_xy_trunc.y,
             cell_node_index_trunc.index, cell_node_index_trunc,
+            # TBD: obc_nodes
         )
         subgrid._truncate_until_valid()
         return subgrid
+
+
 
     # =============== Indices ===================================
 
@@ -235,13 +316,13 @@ class Grid:
         # Centroid coordinates
         return self._get_centroid_coordinates()
 
-    @property
+    @cached_property
     def cell_node_x(self):
         map_dict = self.node_xy['x'].to_dict()
         return self.cell_node_index.applymap(map_dict.get)
 
 
-    @property
+    @cached_property
     def cell_node_y(self):
         map_dict = self.node_xy['y'].to_dict()
         return self.cell_node_index.applymap(map_dict.get)
@@ -252,6 +333,7 @@ class Grid:
         self.node_xy.x = xyz[:, 0]
         self.node_xy.y = xyz[:, 1]
         self.crs = to_crs
+        return self.copy()
 
 
     # ============== Neighbor searches ================================
@@ -375,16 +457,8 @@ class Grid:
         """
         Computes the area of each cell.
         """
-        nv=self.tri
-        xn=self.x
-        yn=self.y
-        x1=xn[nv[:,0]]
-        x2=xn[nv[:,1]]
-        x3=xn[nv[:,2]]
-        y1=yn[nv[:,0]]
-        y2=yn[nv[:,1]]
-        y3=yn[nv[:,2]]
-        return np.abs(x1*(y2-y3) + x2*(y3-y1) + x3*(y1-y2)) / 2.
+        crossprod = self._triangle_side_cross_product
+        return 0.5 * crossprod.abs()
 
 
     def get_node_area(self, node_index):
@@ -511,6 +585,20 @@ class Grid:
 
     # ================== misc. private ==========================================
 
+
+    @property
+    def _triangle_side_cross_product(self):
+        return (
+            (self.cell_node_y.node2 - self.cell_node_y.node1)
+            *
+            (self.cell_node_x.node3 - self.cell_node_x.node2)
+            -
+            (self.cell_node_x.node2 - self.cell_node_x.node1)
+            *
+            (self.cell_node_y.node3 - self.cell_node_y.node2)
+        )
+
+
     def _get_centroid_coordinates(self):
         """"
         Calculate centroid (i.e. average) coordinates of each cell
@@ -565,6 +653,7 @@ class Grid:
         while not self.is_valid:
             self._remove_cells(self._orphan_cells)
             self._remove_nodes(self._orphan_nodes)
+        return self.copy()
 
 # Misc. utils
 
