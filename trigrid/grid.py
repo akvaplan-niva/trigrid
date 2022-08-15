@@ -124,7 +124,6 @@ class GridBase:
             )
         self.obc_nodes = [old_to_new_nodes[n] for n in self.obc_nodes]
 
-        print(node_dtypes)
         self.nodes = self.nodes.astype(node_dtypes)
         self.cells = self.cells.astype(cell_dtypes)
 
