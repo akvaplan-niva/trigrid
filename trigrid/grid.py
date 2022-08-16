@@ -842,19 +842,29 @@ class GridGeometry(GridBase):
         return idx
 
 
-    def get_node_nearest(self, x0, y0):
+    def get_nodes_nearest(self, x0s, y0s):
         """
-        For a point (x0, y0), return nearest node and distance to it
+        For points with coordinates (x0s[0], y0s[0]), ..., return (for each)
+        nearest node indices and distances to each
         """
         from scipy.spatial import cKDTree
         x, y = self.x, self.y
-        n1 = np.array(list(zip([x0], [y0])))
+        n1 = np.array(list(zip(x0s, y0s)))
         n2 = np.array(list(zip(x, y)))
         btree = cKDTree(n2)
         distance, index_nearest = btree.query(n1, k=1)
-        assert len(index_nearest) == 1
-        return self.node_index[index_nearest[0]], float(distance)
+        # return distance, index_nearest
+        # assert len(index_nearest) == 1
+        return list(self.node_index[index_nearest]), list(distance)
 
+    def get_node_nearest(self, x0, y0):
+        """
+        For a single point (x0, y0), return nearest node index and distance to it
+        """
+        inds, distances = self.get_nodes_nearest([x0], [y0])
+        assert len(inds) == 1
+        assert len(distances) == 1
+        return inds[0], distances[0]
 
     def get_cell_nearest(self, x0, y0):
         """
