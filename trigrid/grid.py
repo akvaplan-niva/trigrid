@@ -936,7 +936,7 @@ class GridGeometry(GridBase):
     def obc_cells(self):
         contains_obc_node = self.cells.isin(self.obc_nodes).any(axis=1)
         has_border_edge = self.cell_neighbor_cell_index.isna().sum(axis=1)>=1
-        return list(np.where(contains_obc_node)[0])
+        return list(np.where(contains_obc_node & has_border_edge)[0])
 
     @property
     def cell_area(self):
