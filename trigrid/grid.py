@@ -300,6 +300,7 @@ class GridBase:
             max(_max(self.y), _max(self.yc)),
         )
 
+
 class GridIO(GridBase):
     """
     Reading and writing various file formats
@@ -793,7 +794,6 @@ class GridGeometry(GridBase):
         df = df.applymap(dict(enumerate(self.cell_index)).get).astype('Int64')
         return df
 
-
     @cached_property
     def node_neighbor_cell_indices(self):
         """
@@ -808,7 +808,6 @@ class GridGeometry(GridBase):
         s = df.groupby(df.index).cell_index.apply(set).rename(None)
         return s
 
-
     @cached_property
     def node_neighbor_node_indices(self):
         """
@@ -821,7 +820,6 @@ class GridGeometry(GridBase):
         # remove the center node itself
         s = pd.Series({nodeid: surrounding_nodes-{nodeid} for nodeid, surrounding_nodes in s.items()})
         return s
-
 
     def get_nodes_in_radius(self, x, y, radius):
         """
@@ -840,7 +838,6 @@ class GridGeometry(GridBase):
         if scalar_input:
             idx = idx[0]
         return idx
-
 
     def get_nodes_nearest(self, x0s, y0s):
         """
@@ -923,6 +920,12 @@ class GridGeometry(GridBase):
             self.node_neighbor_cell_indices.apply(len)
             != self.node_neighbor_node_indices.apply(len)
         )
+
+    @cached_property
+    def obc_cells(self):
+        contains_obc_node = self.cells.isin(self.obc_nodes).any(axis=1)
+        has_border_edge = self.cell_neighbor_cell_index.isna().sum(axis=1)>=1
+        return list(np.where(contains_obc_node)[0])
 
     @property
     def cell_area(self):
