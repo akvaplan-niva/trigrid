@@ -951,9 +951,11 @@ class GridGeometry(GridBase):
 
     @cached_property
     def obc_cells(self):
-        contains_obc_node = self.cells.isin(self.obc_nodes).any(axis=1)
-        has_border_edge = self.cell_neighbor_cell_index.isna().sum(axis=1)>=1
-        return list(np.where(contains_obc_node & has_border_edge)[0])
+        """
+        An obc cell contains at least two obc nodes
+        """
+        contains_obc_nodes = self.cells.isin(self.obc_nodes).sum(axis=1) >= 2
+        return list(np.where(contains_obc_nodes)[0])
 
     @property
     def cell_area(self):
