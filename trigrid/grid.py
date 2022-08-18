@@ -343,7 +343,8 @@ class GridIO(GridBase):
             )
 
     @classmethod
-    def from_fvcom_netcdf(cls, fname, varnames=None, one_based_node_index=True, **kwarg):
+    def from_fvcom_netcdf(cls, fname, varnames=None, one_based_node_index=True,
+                          obc_file=None, **kwarg):
         """
         Read grid from FVCOM output file
         """
@@ -366,7 +367,7 @@ class GridIO(GridBase):
             elif f.dimensions[varnames['cell_index']].name == cells.dimensions[1]:
                  tri = f['nv'][:, :].T
 
-            return cls(
+            new = cls(
                 node_index=np.arange(f.dimensions['node'].size) + 1,
                 x=f['x'][:], y=f['y'][:],
                 node_data=dict(z=f['h'][:]),
@@ -374,6 +375,15 @@ class GridIO(GridBase):
                 cells=tri,
                 **kwarg,
             )
+
+        if obc_file is not None:
+            if new.obc_nodes is None:
+                # only parse file if obc_nodes not supplied directly
+                new.parse(obc_file)
+            else:
+                warn('Not setting obc_nodes from file')
+
+        return new
 
     @classmethod
     def from_fvcom_dat(cls, grd_file,
@@ -404,14 +414,6 @@ class GridIO(GridBase):
 
         cor.index += 1 # FVCOM numbering starts implicitly at 1
 
-        if obc_file is None:
-            obc_nodes = None
-        else:
-            obc_nodes = pd.read_csv(
-                obc_file, delim_whitespace=True, skiprows=1,
-                names=['index', 'node', 'type']
-            ).node.to_list()
-
         node_data = {}
         if dep_file is not None:
             node_data['z'] = pd.read_csv(
@@ -419,17 +421,32 @@ class GridIO(GridBase):
                 usecols=[2], names=['z']
             ).z.to_list()
 
-        return cls(
+        new = cls(
             node_index=cor.index.to_numpy(),
             x=cor.x.to_numpy(),
             y=cor.y.to_numpy(),
             node_data=node_data,
             cell_index=grd_simplices.index.to_numpy(),
             cells=grd_simplices.to_numpy(),
-            obc_nodes=obc_nodes,
             **kwarg,
         )
 
+        if obc_file is not None:
+            if new.obc_nodes is None:
+                # only parse file if obc_nodes not supplied directly
+                new.parse(obc_file)
+            else:
+                warn('Not setting obc_nodes from file')
+
+        return new
+
+    def parse_obc_nodes(self, obc_file):
+        obc_nodes = pd.read_csv(
+            obc_file, delim_whitespace=True, skiprows=1,
+            names=['index', 'node', 'type']
+        ).node.to_list()
+
+        self.obc_nodes = obc_nodes
 
     @classmethod
     def from_2dm(cls, fname, **kwarg):
