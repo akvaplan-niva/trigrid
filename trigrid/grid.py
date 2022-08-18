@@ -567,7 +567,7 @@ class GridIO(GridBase):
             f.write(f'Cell Number = {self.cell_number}\n')
             arr = np.concatenate([
                 self.cell_index.to_numpy()[:, np.newaxis],
-                self.tri + 1,
+                self.tri,
                 self.cell_index.to_numpy()[:, np.newaxis],
             ], axis=1)
             np.savetxt(f, arr, fmt='%d %d %d %d %d')
