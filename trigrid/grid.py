@@ -383,7 +383,7 @@ class GridIO(GridBase):
             else:
                 warn('Not setting obc_nodes from file')
 
-        return new
+        return new.reorder_node_indices(base=1)
 
     @classmethod
     def from_fvcom_dat(cls, grd_file,
@@ -438,7 +438,7 @@ class GridIO(GridBase):
             else:
                 warn('Not setting obc_nodes from file')
 
-        return new
+        return new.reorder_node_indices(base=1)
 
     def parse_obc_nodes(self, obc_file):
         obc_nodes = pd.read_csv(
