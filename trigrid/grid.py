@@ -377,9 +377,9 @@ class GridIO(GridBase):
             )
 
         if obc_file is not None:
-            if new.obc_nodes is None:
+            if new.obc_nodes is None or not new.obc_nodes:
                 # only parse file if obc_nodes not supplied directly
-                new.parse(obc_file)
+                new.parse_obc_nodes(obc_file)
             else:
                 warn('Not setting obc_nodes from file')
 
@@ -432,9 +432,9 @@ class GridIO(GridBase):
         )
 
         if obc_file is not None:
-            if new.obc_nodes is None:
+            if new.obc_nodes is None or not new.obc_nodes:
                 # only parse file if obc_nodes not supplied directly
-                new.parse(obc_file)
+                new.parse_obc_nodes(obc_file)
             else:
                 warn('Not setting obc_nodes from file')
 
