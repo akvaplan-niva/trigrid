@@ -578,6 +578,7 @@ class GridIO(GridBase):
 
     def to_fvcom_dat(self, fname_base):
         self = self.reorder_node_indices(base=1)
+        self.cell.index = range(1, self.cell_number+1)
 
         with open(f'{fname_base}_grd.dat', 'w') as f:
             f.write(f'Node Number = {self.node_number}\n')
