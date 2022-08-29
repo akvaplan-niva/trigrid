@@ -904,6 +904,40 @@ class GridGeometry(GridBase):
         assert len(distances) == 1
         return inds[0], distances[0]
 
+    def get_cells_containing(self, x0s, y0s):
+        """
+        Return an array with the cell_index of the cell that contains each of the points
+        (x0s, y0s). NaN indicates points outside the grid.
+        Only returns one cell, even if point is exactly on the edge between two cells!
+        """
+        ds = self.cell_node_x.to_xarray().rename({f'node{i}': f'x{i}' for i in range(1, 4)})
+        ds = ds.merge(
+            self.cell_node_y.to_xarray().rename({f'node{i}': f'y{i}' for i in range(1, 4)})
+        )
+        ds['x0'] = ('pts', x0s)
+        ds['y0'] = ('pts', y0s)
+
+        def crossprod(a, b):
+            return a[0]*b[1] - b[0]*a[1]
+        def diff(a, b):
+            return b[0]-a[0], b[1]-a[1]
+        def sameside(p1, p2, a, b):
+            """
+            Whether p1 and p2 are on the same side of line a-b.
+            """
+            cp1 = crossprod(diff(b, a), diff(p1, a))
+            cp2 = crossprod(diff(b, a), diff(p2, a))
+            return (cp1 * cp2) >= 0
+
+        p = (ds.x0, ds.y0)
+        a = (ds.x1, ds.y1)
+        b = (ds.x2, ds.y2)
+        c = (ds.x3, ds.y3)
+
+        ds['isinside'] = sameside(p, a, b, c) & sameside(p, c, a, b) & sameside(p, b, c, a)
+        has_any = ds.isinside.any('cell_index')
+        return ds.isinside.argmax('cell_index').where(has_any).values
+
     def _add_one_node_layer_around_nodes(self, inds):
         inds_buffered = set([
             node
