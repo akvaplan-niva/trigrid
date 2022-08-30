@@ -562,13 +562,16 @@ class GridIO(GridBase):
 
         def _obc_as_text(self):
             obc = self.obc_nodes.copy()
-            obc[-1] *= -1
-            df = pd.DataFrame(obc, columns=['obc'])
-            df['geotype'] = 'NS'
-            df = df.reindex(['geotype', 'obc'], axis=1).set_index('geotype')
-            # fvgrid.read_sms_mesh is stupid, so it really needs that second space here...:
-            csv_string = df.to_csv(sep=' ', header=False)
-            return csv_string.replace('NS', 'NS ')
+            if obc:
+                obc[-1] *= -1
+                df = pd.DataFrame(obc, columns=['obc'])
+                df['geotype'] = 'NS'
+                df = df.reindex(['geotype', 'obc'], axis=1).set_index('geotype')
+                # fvgrid.read_sms_mesh is stupid, so it really needs that second space here...:
+                csv_string = df.to_csv(sep=' ', header=False)
+                return csv_string.replace('NS', 'NS ')
+            else:
+                return ''
 
         with open(fname, 'w') as f:
             f.write('MESH2D\nMESHNAME ""\n')
