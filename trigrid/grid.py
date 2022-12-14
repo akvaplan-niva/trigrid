@@ -1260,23 +1260,26 @@ class GridPlot(GridBase):
             )
         ]
 
-    def plot_node_data(self, data, name='val'):
+    def plot_node_data(self, data, name='val', rasterize_kwarg=None):
+        if rasterize_kwarg is None:
+            rasterize_kwarg = {}
         vdims = [name] + self.node_data_dims
         df = self.nodes.copy()
         df[name] = data
         points = gv.Points(df, crs=self.crs, vdims=vdims)
         simplices = self.reorder_node_indices(base=0).tri
         trimesh = gv.TriMesh((simplices, points), kdims=['node1', 'node2', 'node3'], crs=self.crs)
+        return rasterize_op(trimesh, aggregator=dsh.mean(vdims[0]), **rasterize_kwarg).opts(colorbar=True, cmap='Viridis')
 
-        return rasterize_op(trimesh, aggregator=dsh.mean(vdims[0])).opts(colorbar=True, cmap='Viridis')
-
-    def plot_cell_data(self, data, name='val'):
+    def plot_cell_data(self, data, name='val', rasterize_kwarg=None):
+        if rasterize_kwarg is None:
+            rasterize_kwarg = {}
         vdims = [name] + self.cell_data_dims
         simplices = self.reorder_node_indices(base=0).cells.copy()
         simplices[name] = data
         points = gv.Points(self.node_xy, crs=self.crs)
         trimesh = gv.TriMesh((simplices, points), kdims=['node1', 'node2', 'node3'], vdims=vdims, crs=self.crs)
-        return rasterize_op(trimesh, aggregator=dsh.mean(vdims[0])).opts(colorbar=True, cmap='Viridis')
+        return rasterize_op(trimesh, aggregator=dsh.mean(vdims[0]), **rasterize_kwarg).opts(colorbar=True, cmap='Viridis')
 
 
 class GridZ(GridBase):
