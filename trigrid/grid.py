@@ -344,23 +344,32 @@ class GridIO(GridBase):
 
     @classmethod
     def from_fvcom_netcdf(cls, fname, varnames=None, one_based_node_index=True,
-                          obc_file=None, **kwarg):
+                          obc_file=None, crs=None, **kwarg):
         """
-        Read grid from FVCOM output file
+        Read grid from FVCOM output file.
+
+        `crs` kwarg is modified:. If varname=None, we can also pass a dictionary
+        with keys 'xy' or 'lonlat' and values a `cartopy` CRS.
+        The method then guesses if the model is run in cartesian or spherical
+        coordinates, respectively, based on whether the netcdf file has values
+        in x/y or lon/lat coordinates.
+        For example: crs={'xy': ccrs.UTM(33), 'lonlat': ccrs.PlateCarree()}
         """
-        if varnames is None:
-            varnames = dict(
-                x='x', y='y', node_index='node', cell_index='nele', cells='nv',
-                node_data=dict(z='h'),
-            )
-
-        if one_based_node_index:
-            # FVCOM index 1-based
-            zero_or_one = 1
-        else:
-            zero_or_one = 0
-
         with netCDF4.Dataset(fname) as f:
+            if varnames is None:
+                varnames = dict(
+                    node_index='node', cell_index='nele', cells='nv',
+                    node_data=dict(z='h'),
+                )
+                if all(f['lon'][:] == 0) and all(f['lat'][:] == 0):
+                    varnames.update(dict(x='x', y='y'))
+                    if isinstance(crs, dict):
+                        crs = crs['xy']
+                elif all(f['x'][:] == 0) and all(f['y'][:] == 0):
+                    varnames.update(dict(x='lon', y='lat'))
+                    if isinstance(crs, dict):
+                        crs = crs['lonlat']
+
             cells = f[varnames['cells']]
             if f.dimensions[varnames['cell_index']].name == cells.dimensions[0]:
                  tri = f[varnames['cells']][:, :]
@@ -368,11 +377,12 @@ class GridIO(GridBase):
                  tri = f['nv'][:, :].T
 
             new = cls(
-                node_index=np.arange(f.dimensions['node'].size) + 1,
-                x=f['x'][:], y=f['y'][:],
-                node_data=dict(z=f['h'][:]),
-                cell_index=np.arange(f.dimensions['nele'].size),
+                node_index=np.arange(f.dimensions[varnames['node_index']].size) + 1,
+                x=f[varnames['x']][:], y=f[varnames['y']][:],
+                node_data={k: f[v][:] for k, v in varnames['node_data'].items()},
+                cell_index=np.arange(f.dimensions[varnames['cell_index']].size),
                 cells=tri,
+                crs=crs,
                 **kwarg,
             )
 
