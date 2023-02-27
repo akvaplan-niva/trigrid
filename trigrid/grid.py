@@ -103,7 +103,7 @@ class GridBase:
         """
         self = self.copy()
         old_to_new_nodes = self._get_index_mapper(base=base, first_inds=first_inds)
-        self._remap(old_to_new_nodes)
+        self._remap_nodes(old_to_new_nodes)
         return self
 
     def reorder_cell_indices(self, base=0, first_inds=None):
@@ -114,14 +114,9 @@ class GridBase:
         If `first_inds` is supplied, put those indices first.
         """
         self = self.copy()
-        if first_inds is None:
-            idx_to_sort = self.cell_index.copy()
-        else:
-            remainder = [i for i in self.cell_index if i not in first_inds]
-            idx_to_sort = list(first_inds) + remainder
-        idx_new = pd.Index(list(range(len(idx_to_sort))), dtype='int64', name='cell_index')
-        idx_new += base
-        self.cells.index = idx_new
+        old_to_new_cells = self._get_index_mapper(base=base, first_inds=first_inds)
+        self.cells.index = self.cells.index.map(old_to_new_cells.get)
+        self.cells = self.cells.sort_index()
         return self
     
     @staticmethod
@@ -165,7 +160,7 @@ class GridBase:
         old_to_new_nodes = dict(zip(ni_old, ni_new))
         return old_to_new_nodes
 
-    def _remap(self, old_to_new_nodes):
+    def _remap_nodes(self, old_to_new_nodes):
         node_dtypes = self.nodes.dtypes.to_dict()
         cell_dtypes = self.cells.dtypes.to_dict()
 
