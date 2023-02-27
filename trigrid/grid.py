@@ -6,9 +6,15 @@ from warnings import warn
 from functools import cached_property
 import subprocess
 from io import StringIO
+from functools import reduce
 
 import numpy as np
 from scipy.spatial import cKDTree
+try:
+    from sklearn.neighbors import KDTree
+except:
+    KDTree = None
+    warn('Running without scipy/KDTree')
 import netCDF4
 
 import pandas as pd
@@ -99,6 +105,53 @@ class GridBase:
         old_to_new_nodes = self._get_index_mapper(base=base, first_inds=first_inds)
         self._remap(old_to_new_nodes)
         return self
+
+    def reorder_cell_indices(self, base=0, first_inds=None):
+        """
+        Coerce cell indices to new order and return new grid instance.
+        Any sequence of cell indices will for instance become
+        [base, ..., len(cell_index)+base-1].
+        If `first_inds` is supplied, put those indices first.
+        """
+        self = self.copy()
+        if first_inds is None:
+            idx_to_sort = self.cell_index.copy()
+        else:
+            remainder = [i for i in self.cell_index if i not in first_inds]
+            idx_to_sort = list(first_inds) + remainder
+        idx_new = pd.Index(list(range(len(idx_to_sort))), dtype='int64', name='cell_index')
+        idx_new += base
+        self.cells.index = idx_new
+        return self
+    
+    @staticmethod
+    def _tile_coordinates(xy: pd.DataFrame, N: int):
+        """See tile_nodes, tile_cells for usage
+        """
+        chunks = []
+        xy = xy.copy()
+        while len(xy):
+            kdt = KDTree(xy.values, leaf_size=1, metric='euclidean')
+            ii = kdt.query(xy.loc[xy.x==xy.x.min()].values, k=min(N, len(xy)), return_distance=False).squeeze().tolist()
+            inds = xy.index[ii].tolist()
+            chunks.append(inds)
+            xy = xy.drop(index=inds)
+        return chunks
+
+    def tile_nodes(self, N: int):
+        """
+        """
+        chunks = self._tile_coordinates(self.node_xy, N)
+        chunks_flat = reduce(lambda x, y:x+y, chunks)
+        return self.reorder_node_indices(first_inds=chunks_flat)
+
+    def tile_cells(self, N: int):
+        """
+        """
+        xy = self.cell_xyz.rename(columns={'xc': 'x', 'yc': 'y'})[['x', 'y']]
+        chunks = self._tile_coordinates(xy, N)
+        chunks_flat = reduce(lambda x, y:x+y, chunks)
+        return self.reorder_cell_indices(first_inds=chunks_flat)
 
     def _get_index_mapper(self, base=0, first_inds=None, **_):
         if first_inds is None:
