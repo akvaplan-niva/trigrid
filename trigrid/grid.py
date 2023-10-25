@@ -127,7 +127,7 @@ class GridBase:
         xy = xy.copy()
         while len(xy):
             kdt = KDTree(xy.values, leaf_size=1, metric='euclidean')
-            ii = kdt.query(xy.loc[xy.x==xy.x.min()].values, k=min(N, len(xy)), return_distance=False).squeeze().tolist()
+            ii = kdt.query(xy.loc[xy.x==xy.x.min()].values, k=min(N, len(xy)), return_distance=False)[0].tolist()
             inds = xy.index[ii].tolist()
             chunks.append(inds)
             xy = xy.drop(index=inds)
