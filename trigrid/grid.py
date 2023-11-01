@@ -1006,7 +1006,7 @@ class GridGeometry(GridBase):
         n1 = np.array(list(zip(x0s, y0s)))
         btree = self._build_tree(self.xc, self.yc)
         distances, indices_nearest = btree.query(n1, k=1)
-        return list(self.node_index[indices_nearest]), list(distances)
+        return list(self.cell_index[indices_nearest]), list(distances)
 
     def get_cell_nearest(self, x0, y0):
         """
