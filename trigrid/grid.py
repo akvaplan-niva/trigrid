@@ -423,10 +423,10 @@ class GridIO(GridBase):
             tri = cells.transpose(varnames['cell_index'], 'three').values
 
         new = cls(
-            node_index=np.arange(ds.dimensions[varnames['node_index']].size) + 1,
+            node_index=np.arange(len(ds[varnames['node_index']])) + 1,
             x=ds[varnames['x']].values, y=ds[varnames['y']].values,
             node_data={k: ds[v].values for k, v in varnames['node_data'].items()},
-            cell_index=np.arange(ds.dimensions[varnames['cell_index']].size),
+            cell_index=np.arange(len(ds[varnames['cell_index']])),
             cells=tri,
             crs=crs,
             **kwarg,
