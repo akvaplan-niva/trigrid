@@ -18,6 +18,7 @@ except:
 import netCDF4
 
 import pandas as pd
+import xarray as xr
 from matplotlib.tri import Triangulation
 from cartopy.crs import PlateCarree
 
@@ -391,6 +392,56 @@ class GridIO(GridBase):
             )
 
     @classmethod
+    def from_fvcom_zarr(cls, fname, varnames=None, one_based_node_index=True,
+                          obc_file=None, crs=None, **kwarg):
+        """
+        Read grid from FVCOM output in zarr archive.
+
+        `crs` kwarg is modified:. If varname=None, we can also pass a dictionary
+        with keys 'xy' or 'lonlat' and values a `cartopy` CRS.
+        The method then guesses if the model is run in cartesian or spherical
+        coordinates, respectively, based on whether the netcdf file has values
+        in x/y or lon/lat coordinates.
+        For example: crs={'xy': ccrs.UTM(33), 'lonlat': ccrs.PlateCarree()}
+        """
+        with xr.open_zarr(fname) as ds:
+            if varnames is None:
+                varnames = dict(
+                    node_index='node', cell_index='nele', cells='nv',
+                    node_data=dict(z='h'),
+                )
+                if all(ds['lon'].values == 0) and all(ds['lat'].values == 0):
+                    varnames.update(dict(x='x', y='y'))
+                    if isinstance(crs, dict):
+                        crs = crs['xy']
+                elif all(ds['x'].values == 0) and all(ds['y'].values == 0):
+                    varnames.update(dict(x='lon', y='lat'))
+                    if isinstance(crs, dict):
+                        crs = crs['lonlat']
+
+            cells = ds[varnames['cells']]
+            tri = cells.transpose(varnames['cell_index'], 'three').values
+
+        new = cls(
+            node_index=np.arange(ds.dimensions[varnames['node_index']].size) + 1,
+            x=ds[varnames['x']].values, y=ds[varnames['y']].values,
+            node_data={k: ds[v].values for k, v in varnames['node_data'].items()},
+            cell_index=np.arange(ds.dimensions[varnames['cell_index']].size),
+            cells=tri,
+            crs=crs,
+            **kwarg,
+        )
+
+        if obc_file is not None:
+            if new.obc_nodes is None or not new.obc_nodes:
+                # only parse file if obc_nodes not supplied directly
+                new.parse_obc_nodes(obc_file)
+            else:
+                warn('Not setting obc_nodes from file')
+
+        return new.reorder_node_indices(base=1)
+
+    @classmethod
     def from_fvcom_netcdf(cls, fname, varnames=None, one_based_node_index=True,
                           obc_file=None, crs=None, **kwarg):
         """
@@ -420,19 +471,19 @@ class GridIO(GridBase):
 
             cells = f[varnames['cells']]
             if f.dimensions[varnames['cell_index']].name == cells.dimensions[0]:
-                 tri = f[varnames['cells']][:, :]
+                 tri = cells[:, :]
             elif f.dimensions[varnames['cell_index']].name == cells.dimensions[1]:
-                 tri = f['nv'][:, :].T
+                 tri = cells[:, :].T
 
-            new = cls(
-                node_index=np.arange(f.dimensions[varnames['node_index']].size) + 1,
-                x=f[varnames['x']][:], y=f[varnames['y']][:],
-                node_data={k: f[v][:] for k, v in varnames['node_data'].items()},
-                cell_index=np.arange(f.dimensions[varnames['cell_index']].size),
-                cells=tri,
-                crs=crs,
-                **kwarg,
-            )
+        new = cls(
+            node_index=np.arange(f.dimensions[varnames['node_index']].size) + 1,
+            x=f[varnames['x']][:], y=f[varnames['y']][:],
+            node_data={k: f[v][:] for k, v in varnames['node_data'].items()},
+            cell_index=np.arange(f.dimensions[varnames['cell_index']].size),
+            cells=tri,
+            crs=crs,
+            **kwarg,
+        )
 
         if obc_file is not None:
             if new.obc_nodes is None or not new.obc_nodes:
