@@ -475,15 +475,15 @@ class GridIO(GridBase):
             elif f.dimensions[varnames['cell_index']].name == cells.dimensions[1]:
                  tri = cells[:, :].T
 
-        new = cls(
-            node_index=np.arange(f.dimensions[varnames['node_index']].size) + 1,
-            x=f[varnames['x']][:], y=f[varnames['y']][:],
-            node_data={k: f[v][:] for k, v in varnames['node_data'].items()},
-            cell_index=np.arange(f.dimensions[varnames['cell_index']].size),
-            cells=tri,
-            crs=crs,
-            **kwarg,
-        )
+            new = cls(
+                node_index=np.arange(f.dimensions[varnames['node_index']].size) + 1,
+                x=f[varnames['x']][:], y=f[varnames['y']][:],
+                node_data={k: f[v][:] for k, v in varnames['node_data'].items()},
+                cell_index=np.arange(f.dimensions[varnames['cell_index']].size),
+                cells=tri,
+                crs=crs,
+                **kwarg,
+            )
 
         if obc_file is not None:
             if new.obc_nodes is None or not new.obc_nodes:
