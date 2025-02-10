@@ -22,11 +22,14 @@ import xarray as xr
 from matplotlib.tri import Triangulation
 from cartopy.crs import PlateCarree
 
-import holoviews as hv
-from holoviews import opts
-import geoviews as gv
-from holoviews.operation.datashader import dynspread, rasterize as rasterize_op
-import datashader as dsh
+try:
+    import holoviews as hv
+    from holoviews import opts
+    import geoviews as gv
+    from holoviews.operation.datashader import dynspread, rasterize as rasterize_op
+    import datashader as dsh
+except:
+    warn('holoviews/geoviews/datashader not available')
 
 
 class GridBase:
