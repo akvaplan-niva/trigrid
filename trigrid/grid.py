@@ -661,7 +661,8 @@ class GridIO(GridBase):
         def _nodes_as_text(self):
             df = self.nodes.reset_index()
             df['geotype'] = 'ND'
-            df['z'] = 0.00000001
+            if 'z' not in df.columns:
+                df['z'] = 0.00000001
             df = df.reindex(['geotype', 'node_index', 'x', 'y', 'z'], axis=1).set_index('geotype')
             return df.to_csv(sep=' ', header=False)
 
