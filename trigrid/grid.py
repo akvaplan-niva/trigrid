@@ -775,7 +775,38 @@ class GridIO(GridBase):
             np.savetxt(f, arr_ele, fmt=fmt_ele)
             f.write('$EndElements\n')
 
+    def mesh_polygon_to_shp(self, fname: str):
+        """Export all cell edges as a MultiLine object to shapefile"""
+        import shapely as shp
+        import geopandas as gpd
+        import cartopy.crs as ccrs
 
+        # convert Grid to shapely polygon
+        def xyij(i, j):
+            return np.concat(
+                (
+                    self.cell_node_x[[f"node{i}", f"node{j}"]].values,
+                    self.cell_node_y[[f"node{i}", f"node{j}"]].values,
+                ),
+                axis=1,
+            )
+
+        xy = np.concat([xyij(1,2), xyij(2,3), (xyij(3, 1))], axis=0)
+
+        poly = shp.unary_union([
+            shp.LineString([(x0, y0), (x1, y1)])
+            for (x0, x1, y0, y1) in xy
+        ])
+
+
+        crs = self.crs
+        if isinstance(crs, ccrs.PlateCarree):
+            crs = 'epsg:4326'
+
+        gdf = gpd.GeoSeries([poly], crs=crs, name='grid').to_frame()
+        gdf.to_file(fname)
+    
+        
 class GridNx(GridBase):
 
 
