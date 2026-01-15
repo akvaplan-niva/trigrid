@@ -586,8 +586,7 @@ class GridIO(GridBase):
 
         df_nodes = (
             df.loc['ND']
-            .rename(columns={1: 'node_index', 2: 'x', 3: 'y'})
-            .drop(columns=[4])
+            .rename(columns={1: 'node_index', 2: 'x', 3: 'y', 4: 'z'})
             .reset_index(drop=True)
             .set_index('node_index')
         )
@@ -628,6 +627,7 @@ class GridIO(GridBase):
             cell_index=df_cells.index.to_numpy(),
             cells=df_cells.to_numpy(),
             obc_nodes=obc_nodes_all,
+            node_data=dict(z=df_nodes['z']),
             **kwarg,
         )
 
