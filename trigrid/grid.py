@@ -10,26 +10,12 @@ from functools import reduce
 
 import numpy as np
 from scipy.spatial import cKDTree
-try:
-    from sklearn.neighbors import KDTree
-except:
-    KDTree = None
-    warn('Running without scipy/KDTree')
 import netCDF4
 
 import pandas as pd
 import xarray as xr
 from matplotlib.tri import Triangulation
 from cartopy.crs import PlateCarree
-
-try:
-    import holoviews as hv
-    from holoviews import opts
-    import geoviews as gv
-    from holoviews.operation.datashader import dynspread, rasterize as rasterize_op
-    import datashader as dsh
-except:
-    warn('holoviews/geoviews/datashader not available')
 
 
 class GridBase:
@@ -127,6 +113,8 @@ class GridBase:
     def _tile_coordinates(xy: pd.DataFrame, N: int):
         """See tile_nodes, tile_cells for usage
         """
+        from sklearn.neighbors import KDTree
+
         chunks = []
         xy = xy.copy()
         while len(xy):
@@ -831,6 +819,8 @@ class GridCutter(GridBase):
     def draw_polygon(self):
         import holoviews as hv
         import geoviews as gv
+        gv.extension('bokeh')
+
         z = self.plot_node_data(self.nodes[['z']])
         poly = gv.Polygons([], crs=self.crs)
 
@@ -1337,6 +1327,9 @@ class GridPlot(GridBase):
     Plots data on nodes and cells
     """
     def plot_nodes(self, rasterize=False, inds=None):
+        import geoviews as gv
+        gv.extension('bokeh')
+        from holoviews.operation.datashader import dynspread, rasterize as rasterize_op
         if self.crs is None:
             raise AttributeError('Missing crs')
         if inds is None:
@@ -1350,6 +1343,9 @@ class GridPlot(GridBase):
         return points
 
     def plot_cells(self, rasterize=True):
+        import geoviews as gv
+        gv.extension('bokeh')
+        from holoviews.operation.datashader import rasterize as rasterize_op
         if self.crs is None:
             raise AttributeError('Missing crs')
         points = self.plot_nodes(rasterize=False)
@@ -1407,6 +1403,11 @@ class GridPlot(GridBase):
         ]
 
     def plot_node_data(self, data, name='val', rasterize_kwarg=None):
+        import geoviews as gv
+        gv.extension('bokeh')
+        from holoviews.operation.datashader import rasterize as rasterize_op
+        import datashader as dsh
+
         if rasterize_kwarg is None:
             rasterize_kwarg = {}
         vdims = [name] + self.node_data_dims
@@ -1418,6 +1419,11 @@ class GridPlot(GridBase):
         return rasterize_op(trimesh, aggregator=dsh.mean(vdims[0]), **rasterize_kwarg).opts(colorbar=True, cmap='Viridis')
 
     def plot_cell_data(self, data, name='val', rasterize_kwarg=None):
+        import geoviews as gv
+        gv.extension('bokeh')
+        from holoviews.operation.datashader import rasterize as rasterize_op
+        import datashader as dsh
+
         if rasterize_kwarg is None:
             rasterize_kwarg = {}
         vdims = [name] + self.cell_data_dims
