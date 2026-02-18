@@ -990,6 +990,8 @@ class GridGeometry(GridBase):
         """
         For x, y floats: get list of node indices
         For x, y list-like: get array of lists
+
+        OBS: This method was modified to align on node_index, not just counting from 0.
         """
         scalar_input = False
         if np.array(x).shape == ():
@@ -1002,7 +1004,7 @@ class GridGeometry(GridBase):
         idx = btree.query_ball_point(n1, r=radius)
         if scalar_input:
             idx = idx[0]
-        return idx
+        return list(self.node_index[idx])
 
     @staticmethod
     def _build_tree(x, y):
