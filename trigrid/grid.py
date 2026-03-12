@@ -1592,9 +1592,7 @@ class Grid(GridIO, GridNx, GridCutter, GridGeometry, GridPlot, GridZ):
 
         Notes
         -----
-        This can be slow over a large domain.
-        This code is more or less directly taken from pyfvcom's `shape_coefficients(xc, yc, nbe, isbce)`,
-        which has it from PySeidon.
+        This code was vectorized from pyfvcom's `vorticity`, which has it from PySeidon.
 
         """
 
@@ -1604,25 +1602,23 @@ class Grid(GridIO, GridNx, GridCutter, GridGeometry, GridPlot, GridZ):
         n2 = nbe[:, 1]
         n3 = nbe[:, 2]
 
-        dudy = np.zeros_like(u)
-        dvdx = np.zeros_like(u)
         a1u, a2u = self.shape_coefs
-        a1u = a1u[:, np.newaxis, :]  # insert vertical dimension
-        a2u = a2u[:, np.newaxis, :]  # insert vertical dimension
+        a1u = a1u[:, np.newaxis, np.newaxis, :]  # insert time, vertical dimensions
+        a2u = a2u[:, np.newaxis, np.newaxis, :]  # insert time, vertical dimensions
 
-        for time_index in range(u.shape[0]):
-            dvdx[time_index, ...] = (
-                np.multiply(a1u[0, ...], v[time_index, ...])
-                + np.multiply(a1u[1, ...].T, v[time_index, ..., n1]).T
-                + np.multiply(a1u[2, ...].T, v[time_index, ..., n2]).T
-                + np.multiply(a1u[3, ...].T, v[time_index, ..., n3]).T
-            )
-            dudy[time_index, ...] = (
-                np.multiply(a2u[0, ...], u[time_index, ...])
-                + np.multiply(a2u[1, ...].T, u[time_index, ..., n1]).T
-                + np.multiply(a2u[2, ...].T, u[time_index, ..., n2]).T
-                + np.multiply(a2u[3, ...].T, u[time_index, ..., n3]).T
-            )
+        dvdx = (
+            np.multiply(a1u[0, ...], v)
+            + np.multiply(a1u[1, ...], v[..., n1])
+            + np.multiply(a1u[2, ...], v[..., n2])
+            + np.multiply(a1u[3, ...], v[..., n3])
+        )
+
+        dudy = (
+            np.multiply(a2u[0, ...], u)
+            + np.multiply(a2u[1, ...], u[..., n1])
+            + np.multiply(a2u[2, ...], u[..., n2])
+            + np.multiply(a2u[3, ...], u[..., n3])
+        )
 
         vort = dvdx - dudy
 
