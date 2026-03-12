@@ -1321,6 +1321,98 @@ class GridGeometry(GridBase):
 
         return pd.DataFrame({'xc': xc, 'yc': yc, 'zc': zc}, index=self.cell_index)
 
+    @cached_property
+    def shape_coefs(
+        self,
+    ):# -> tuple[Float[np.ndarray, "four cell"], Float[np.ndarray, "four cell"]]:
+        """
+        This function is used to calculate the coefficients for a linear function on the x-y plane:
+            r(x, y; phai) = phai_c + cofa1 * x + cofa2 * y
+
+        Unlike the FVCOM implementation, this returns NaNs for boundary elements (FVCOM returns zeros).
+
+        Parameters
+        ----------
+        xc, yc : np.ndarray, list-like
+            Element centre coordinates (cartesian coordinates)
+        nbe : np.ndarray
+            The three element IDs which surround each element.
+        isbce : np.ndarray
+            Flag for whether a given element is on the grid boundary.
+
+        Returns
+        -------
+        a1u : np.ndarray
+            Interpolant in the x direction.
+        a2u : np.ndarray
+            Interpolant in the y direction.
+
+        Notes
+        -----
+        This code is more or less directly taken from pyfvcom's `shape_coefficients(xc, yc, nbe, isbce)`.
+        There may have to be optimisation in the future.
+        """
+        xc = self.xc
+        yc = self.yc
+        isbce = self.cell_neighbor_cell_index.isnull().any(axis=1).values
+        nbe = self.cell_neighbor_cell_index.values
+
+        a1u = np.empty((len(xc), 4))
+        a2u = np.empty((len(xc), 4))
+        a1u[:] = np.nan
+        a2u[:] = np.nan
+        non_boundary_indices = np.arange(len(xc))[~isbce]
+        for i in non_boundary_indices:
+            y1 = (yc[nbe[i, 0]] - yc[i]) / 1000
+            y2 = (yc[nbe[i, 1]] - yc[i]) / 1000
+            y3 = (yc[nbe[i, 2]] - yc[i]) / 1000
+            x1 = (xc[nbe[i, 0]] - xc[i]) / 1000
+            x2 = (xc[nbe[i, 1]] - xc[i]) / 1000
+            x3 = (xc[nbe[i, 2]] - xc[i]) / 1000
+
+            delt = (
+                (x1 * y2 - x2 * y1) ** 2
+                + (x1 * y3 - x3 * y1) ** 2
+                + (x2 * y3 - x3 * y2) ** 2
+            ) * 1000
+
+            a1u[i, 0] = (y1 + y2 + y3) * (x1 * y1 + x2 * y2 + x3 * y3) - (
+                x1 + x2 + x3
+            ) * (y1**2 + y2**2 + y3**2)
+            a1u[i, 0] = a1u[i, 0] / delt
+            a1u[i, 1] = (y1**2 + y2**2 + y3**2) * x1 - (
+                x1 * y1 + x2 * y2 + x3 * y3
+            ) * y1
+            a1u[i, 1] = a1u[i, 1] / delt
+            a1u[i, 2] = (y1**2 + y2**2 + y3**2) * x2 - (
+                x1 * y1 + x2 * y2 + x3 * y3
+            ) * y2
+            a1u[i, 2] = a1u[i, 2] / delt
+            a1u[i, 3] = (y1**2 + y2**2 + y3**2) * x3 - (
+                x1 * y1 + x2 * y2 + x3 * y3
+            ) * y3
+            a1u[i, 3] = a1u[i, 3] / delt
+
+            a2u[i, 0] = (x1 + x2 + x3) * (x1 * y1 + x2 * y2 + x3 * y3) - (
+                y1 + y2 + y3
+            ) * (x1**2 + x2**2 + x3**2)
+            a2u[i, 0] = a2u[i, 0] / delt
+            a2u[i, 1] = (x1**2 + x2**2 + x3**2) * y1 - (
+                x1 * y1 + x2 * y2 + x3 * y3
+            ) * x1
+            a2u[i, 1] = a2u[i, 1] / delt
+            a2u[i, 2] = (x1**2 + x2**2 + x3**2) * y2 - (
+                x1 * y1 + x2 * y2 + x3 * y3
+            ) * x2
+            a2u[i, 2] = a2u[i, 2] / delt
+            a2u[i, 3] = (x1**2 + x2**2 + x3**2) * y3 - (
+                x1 * y1 + x2 * y2 + x3 * y3
+            ) * x3
+            a2u[i, 3] = a2u[i, 3] / delt
+
+        # Return transposed arrays to match what gets read in from a netCDF file.
+        return a1u.T, a2u.T
+
 
 class GridPlot(GridBase):
     """
@@ -1479,3 +1571,60 @@ class Grid(GridIO, GridNx, GridCutter, GridGeometry, GridPlot, GridZ):
 
     The following
     """
+
+    def vorticity(
+        self,
+        u,  #: Float[np.ndarray, "time z cell"],
+        v,  #: Float[np.ndarray, "time z cell"],
+    ):
+        """
+        This function computes the vorticity from some velocity data.
+
+        Parameters
+        ----------
+        u
+        v
+
+        Returns
+        -------
+        vort : np.ndarray
+            Horizontal vorticity (1/s) array.
+
+        Notes
+        -----
+        This can be slow over a large domain.
+        This code is more or less directly taken from pyfvcom's `shape_coefficients(xc, yc, nbe, isbce)`,
+        which has it from PySeidon.
+
+        """
+
+        # Surrounding elements
+        nbe = self.cell_neighbor_cell_index.fillna(0).astype(int).values
+        n1 = nbe[:, 0]
+        n2 = nbe[:, 1]
+        n3 = nbe[:, 2]
+
+        dudy = np.zeros_like(u)
+        dvdx = np.zeros_like(u)
+        a1u, a2u = self.shape_coefs
+        a1u = a1u[:, np.newaxis, :]  # insert vertical dimension
+        a2u = a2u[:, np.newaxis, :]  # insert vertical dimension
+
+        for time_index in range(u.shape[0]):
+            dvdx[time_index, ...] = (
+                np.multiply(a1u[0, ...], v[time_index, ...])
+                + np.multiply(a1u[1, ...].T, v[time_index, ..., n1]).T
+                + np.multiply(a1u[2, ...].T, v[time_index, ..., n2]).T
+                + np.multiply(a1u[3, ...].T, v[time_index, ..., n3]).T
+            )
+            dudy[time_index, ...] = (
+                np.multiply(a2u[0, ...], u[time_index, ...])
+                + np.multiply(a2u[1, ...].T, u[time_index, ..., n1]).T
+                + np.multiply(a2u[2, ...].T, u[time_index, ..., n2]).T
+                + np.multiply(a2u[3, ...].T, u[time_index, ..., n3]).T
+            )
+
+        vort = dvdx - dudy
+
+        return vort
+
