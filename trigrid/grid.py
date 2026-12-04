@@ -175,7 +175,7 @@ class GridBase:
         cells = self.cells.copy()
         self.cells[["node1", "node2", "node3"]] = cells[
             ["node1", "node2", "node3"]
-        ].applymap(old_to_new_nodes.get)
+        ].map(old_to_new_nodes.get)
         self.obc_nodes = [old_to_new_nodes[n] for n in self.obc_nodes]
 
         self.nodes = self.nodes.astype(node_dtypes)
@@ -281,17 +281,17 @@ class GridBase:
     @cached_property
     def cell_node_x(self):
         map_dict = self.nodes["x"].to_dict()
-        return self.cells.applymap(map_dict.get)
+        return self.cells.map(map_dict.get)
 
     @cached_property
     def cell_node_y(self):
         map_dict = self.nodes["y"].to_dict()
-        return self.cells.applymap(map_dict.get)
+        return self.cells.map(map_dict.get)
 
     @cached_property
     def cell_node_z(self):
         map_dict = self.nodes["z"].to_dict()
-        return self.cells.applymap(map_dict.get)
+        return self.cells.map(map_dict.get)
 
     # ================= Overall grid qualifiers ==============================
 
@@ -543,7 +543,7 @@ class GridIO(GridBase):
         node_data = {}
         if dep_file is not None:
             node_data["z"] = pd.read_csv(
-                dep_file, delim_whitespace=True, skiprows=1, usecols=[2], names=["z"]
+                dep_file, sep=r"\s+", skiprows=1, usecols=[2], names=["z"]
             ).z.to_list()
 
         new = cls(
@@ -567,7 +567,7 @@ class GridIO(GridBase):
 
     def parse_obc_nodes(self, obc_file):
         obc_nodes = pd.read_csv(
-            obc_file, delim_whitespace=True, skiprows=1, names=["index", "node", "type"]
+            obc_file, sep=r"\s+", skiprows=1, names=["index", "node", "type"]
         ).node.to_list()
 
         self.obc_nodes = obc_nodes
@@ -620,7 +620,7 @@ class GridIO(GridBase):
         node_strings = _extract_2dm_tag(fname, "NS")
         if node_strings:
             df_obc = pd.read_csv(
-                StringIO(node_strings), index_col=0, delim_whitespace=True, header=None
+                StringIO(node_strings), index_col=0, sep=r"\s+", header=None
             )
             arr = df_obc.to_numpy()
             has_neg_node = np.any(arr < 0, axis=1)
@@ -1014,7 +1014,7 @@ class GridGeometry(GridBase):
         )
         # pass back to arbitrary labels
         # Int64 is a pandas datatype that allows <NA> values for integers
-        df = df.applymap(dict(enumerate(self.cell_index)).get).astype("Int64")
+        df = df.map(dict(enumerate(self.cell_index)).get).astype("Int64")
         return df
 
     @cached_property
@@ -1176,7 +1176,7 @@ class GridGeometry(GridBase):
 
     def _add_one_cell_layer_around_cells(self, inds):
         inds_buffered = set(
-            [node for node in self.cell_neighbor_cell_index.loc[inds].stack().unique()]
+            [node for node in self.cell_neighbor_cell_index.loc[inds].stack().dropna().unique()]
         )
         return inds_buffered.union(set(inds))
 
@@ -1267,7 +1267,7 @@ class GridGeometry(GridBase):
             return sum(cell2area_dict.get(s) for s in the_set) / 3
 
         neighb = self.node_neighbor_cell_indices.to_frame("inds")
-        return neighb.applymap(_sum_neighbor_cell_areas)["inds"].rename("node_area")
+        return neighb.map(_sum_neighbor_cell_areas)["inds"].rename("node_area")
 
     def get_node_area(self, node_index):
         """
@@ -1554,10 +1554,10 @@ class GridPlot(GridBase):
 
         df = pd.concat(
             [
-                pd.DataFrame(dict(x1=n1)).applymap(self.node_xy.x.to_dict().get),
-                pd.DataFrame(dict(y1=n1)).applymap(self.node_xy.y.to_dict().get),
-                pd.DataFrame(dict(x2=n2)).applymap(self.node_xy.x.to_dict().get),
-                pd.DataFrame(dict(y2=n2)).applymap(self.node_xy.y.to_dict().get),
+                pd.DataFrame(dict(x1=n1)).map(self.node_xy.x.to_dict().get),
+                pd.DataFrame(dict(y1=n1)).map(self.node_xy.y.to_dict().get),
+                pd.DataFrame(dict(x2=n2)).map(self.node_xy.x.to_dict().get),
+                pd.DataFrame(dict(y2=n2)).map(self.node_xy.y.to_dict().get),
             ],
             axis=1,
         )
